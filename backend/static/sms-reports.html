@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocean Hazard Analytics – Offline SMS &amp; Warning</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body data-footer-left="Standard SMS rates may apply. Emergency broadcasts appear immediately at the top of every active Ocean Hazard screen.">
+  <div id="app-nav"></div>
+  <div id="app-banner"></div>
+
+  <main class="container page-main">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Offline SMS &amp; Emergency Warning</h1>
+        <p class="page-sub">Report a hazard by text message with no internet needed, or broadcast a site-wide coastal alert</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="pill"><span class="pulse-dot"></span>Gateway online</span>
+        <button type="button" class="btn btn-danger" id="sms-warn-btn" onclick="openWarnModal()">⚠ Warn all users</button>
+      </div>
+    </div>
+
+    <section class="grid grid-2" style="align-items:stretch;">
+      <!-- Left: How to send a report -->
+      <article class="card card-lg" style="display:flex;flex-direction:column;justify-content:space-between;gap:18px;">
+        <div>
+          <h2 style="font-size:21px;margin-bottom:4px;">How to send a report</h2>
+          <p style="font-size:13.5px;">Works on any basic mobile phone, even with weak signal.</p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card card-raised" style="display:flex;align-items:center;gap:16px;padding:16px;">
+            <span style="width:46px;height:46px;border-radius:50%;background:rgba(46,196,182,.18);border:1px solid rgba(46,196,182,.45);display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:20px;flex-shrink:0;">✉</span>
+            <div>
+              <div class="mono" style="font-size:11px;color:var(--teal);font-weight:700;">STEP 1 · Text the number</div>
+              <div class="mono" style="font-size:20px;font-weight:700;">+1 555 0142</div>
+            </div>
+          </div>
+
+          <div class="card card-raised" style="display:flex;align-items:center;gap:16px;padding:16px;">
+            <span style="width:46px;height:46px;border-radius:50%;background:rgba(46,196,182,.18);border:1px solid rgba(46,196,182,.45);display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:20px;flex-shrink:0;">✎</span>
+            <div>
+              <div class="mono" style="font-size:11px;color:var(--teal);font-weight:700;">STEP 2 · Use this format</div>
+              <code class="mono" style="display:inline-block;margin-top:4px;background:var(--bg-deep);border:1px solid var(--border-strong);border-radius:7px;padding:5px 10px;color:var(--teal);font-size:13px;">FLOOD Harbour Rd high water</code>
+            </div>
+          </div>
+
+          <div class="card card-raised" style="display:flex;align-items:center;gap:16px;padding:16px;">
+            <span style="width:46px;height:46px;border-radius:50%;background:rgba(46,196,182,.18);border:1px solid rgba(46,196,182,.45);display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:20px;flex-shrink:0;">✓</span>
+            <div>
+              <div class="mono" style="font-size:11px;color:var(--teal);font-weight:700;">STEP 3 · Get a confirmation</div>
+              <div style="font-size:14.5px;font-weight:500;">"Received. Ref <span class="mono" style="color:var(--teal);">4821</span>. Stay safe."</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+          <span style="color:var(--muted);">Keywords:</span>
+          <span class="badge badge-oil_spill mono">OIL</span>
+          <span class="badge badge-flooding mono">FLOOD</span>
+          <span class="badge badge-storm_surge mono">SURGE</span>
+          <span class="badge badge-tsunami mono">TSUNAMI</span>
+        </div>
+      </article>
+
+      <!-- Right: Phone Mockup -->
+      <article class="card card-lg" style="background:rgba(0,15,33,0.88);display:flex;align-items:center;justify-content:center;">
+        <div style="width:100%;max-width:340px;border-radius:24px;background:var(--bg);border:2px solid var(--border-strong);padding:16px;display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);">
+          <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);"><span>09:42</span><span>SMS</span></div>
+          <div class="card" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;">
+            <div><strong style="font-size:13.5px;">Ocean Hazard SMS</strong><div class="mono" style="font-size:11.5px;color:var(--muted);">+1 555 0142</div></div>
+            <span style="font-size:11px;color:var(--teal);">No data needed</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px;padding:12px 2px;">
+            <span style="align-self:center;font-size:11px;color:var(--muted);">Today · 09:41</span>
+            <div style="align-self:flex-end;max-width:85%;">
+              <div style="background:var(--card-raised);border:1px solid var(--border-strong);border-radius:14px 14px 4px 14px;padding:10px 12px;font-size:13px;"><strong class="mono" style="color:#FF8A5B;">OIL</strong> Beach at Marina, black sheen on water</div>
+              <div style="font-size:10.5px;color:var(--muted);text-align:right;margin-top:3px;">Sent via SMS · 09:41</div>
+            </div>
+            <div style="align-self:flex-start;max-width:85%;">
+              <div style="background:var(--teal);color:#031427;border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13px;font-weight:600;">Received. Ref <span class="mono">4821</span>. Help is being alerted.</div>
+              <div style="font-size:10.5px;color:var(--teal);margin-top:3px;">Instant auto-reply · 09:41</div>
+            </div>
+          </div>
+          <div style="border-radius:9999px;background:var(--bg-deep);border:1px solid var(--border-strong);padding:8px 14px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);">
+            <span>Text message · Standard SMS</span>
+            <span style="width:24px;height:24px;border-radius:50%;background:var(--teal);color:#031427;display:inline-flex;align-items:center;justify-content:center;font-weight:700;">↑</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="card card-lg" style="display:flex;flex-direction:column;gap:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <h2 style="font-size:19px;">Incoming SMS reports</h2>
+          <p style="font-size:13px;">Messages arriving from coastal residents are verified and routed automatically</p>
+        </div>
+        <span class="pill" id="sms-badge" style="color:var(--muted);border-color:var(--border-strong);">4 arriving today</span>
+      </div>
+      <div id="sms-notice" class="notice warn" style="display:none;"></div>
+      <div id="sms-grid" class="grid grid-2"></div>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    async function initSms() {
+      const user = await fetchCurrentUser();
+      const isAdmin = Boolean(user && user.is_admin);
+      const btn = document.getElementById('sms-warn-btn');
+      btn.disabled = !isAdmin;
+      btn.title = isAdmin ? 'Send a warning to all users' : 'Admins only';
+
+      const notice = document.getElementById('sms-notice');
+      const grid = document.getElementById('sms-grid');
+      if (!isAdmin) {
+        notice.textContent = 'Sign in as an administrator (responder@oceanhazard.org / OceanDemo2026) to view incoming SMS messages and broadcast warnings.';
+        notice.style.display = 'block';
+        return;
+      }
+
+      const msgs = await apiFetch('/sms/messages');
+      document.getElementById('sms-badge').textContent = `${msgs.length} arriving today`;
+      grid.innerHTML = msgs.map((m) => `
+        <article class="card card-raised" style="border-color:${m.status === 'urgent' ? 'rgba(230,57,70,.55)' : 'var(--border-strong)'};display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong class="mono" style="font-size:12px;">Ref ${m.id}</strong>
+              ${m.parsed_hazard ? `<span class="badge badge-${escapeHtml(m.parsed_hazard)}">${escapeHtml(formatHazard(m.parsed_hazard))}</span>` : ''}
+            </div>
+            <div style="font-size:13.5px;font-weight:500;">"${escapeHtml(m.raw_text)}"</div>
+            <div class="mono" style="font-size:11.5px;color:var(--muted);">${escapeHtml(m.phone_masked)} · ${timeAgo(m.received_at)}</div>
+          </div>
+          <span class="badge badge-${escapeHtml(m.status)}">${escapeHtml(m.status)}</span>
+        </article>`).join('');
+    }
+    initSms().catch((e) => showToast(e.message, true));
+  </script>
+</body>
+</html>

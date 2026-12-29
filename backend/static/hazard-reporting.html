@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocean Hazard Analytics – Hazard Reports</title>
+  <link rel="stylesheet" href="/css/theme.css">
+  <style>
+    .map-card {
+      padding: 0;
+      overflow: hidden;
+      position: relative;
+      height: 520px;
+      border-radius: 16px;
+      border: 1px solid rgba(67, 70, 83, 0.30);
+      background: #031427;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    @media (max-width: 720px) {
+      .map-card { height: 360px; }
+    }
+
+    /* Inner wrapper snaps to the image's exact rendered box so the SVG never drifts */
+    .map-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #031427;
+    }
+    .map-fit {
+      position: relative;
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: 100%;
+    }
+    .map-fit img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      user-select: none;
+    }
+    .map-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .hazard-marker {
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 200ms ease, opacity 200ms ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .hazard-marker:hover {
+      opacity: 1;
+      stroke-width: 0.3;
+    }
+    .pulse-ring {
+      fill: none;
+      stroke: #E63946;
+      stroke-width: 0.25;
+      opacity: 0.85;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: mapPulse 2s ease-out infinite;
+    }
+    @keyframes mapPulse {
+      0% { transform: scale(1); opacity: 0.85; }
+      100% { transform: scale(2.8); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-ring { animation: none; opacity: 0.45; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-nav"></div>
+  <div id="app-banner"></div>
+
+  <main class="container page-main">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Hazard Reports</h1>
+        <p class="page-sub">Click any marker on the world map to inspect, or submit a new field report.</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <select id="rep-filter" class="select" style="width:170px;">
+          <option value="">All hazards</option>
+          <option value="flooding">Flooding</option>
+          <option value="storm_surge">Storm surge</option>
+          <option value="tsunami">Tsunami</option>
+          <option value="oil_spill">Oil spill</option>
+        </select>
+        <button type="button" class="btn btn-primary" id="open-report-btn">Submit hazard report</button>
+      </div>
+    </div>
+
+    <div class="card map-card">
+      <div class="map-stage">
+        <div class="map-fit" id="map-fit">
+          <img id="world-map-img" src="assets/world-map.jpg" alt="World political map">
+          <svg id="map-svg" class="map-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Hazard report markers"></svg>
+        </div>
+      </div>
+
+      <aside id="pt-panel" class="glass" style="display:none;position:absolute;top:16px;right:16px;width:290px;max-width:calc(100% - 32px);padding:18px;background:rgba(16,32,52,0.82);z-index:10;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span id="pt-badge" class="badge"></span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('pt-panel').style.display='none'">Close</button>
+        </div>
+        <h3 id="pt-title" style="font-size:16px;margin-bottom:6px;"></h3>
+        <p id="pt-body" style="font-size:13px;margin-bottom:10px;"></p>
+        <div id="pt-meta" class="mono" style="font-size:11.5px;color:var(--muted);display:grid;gap:3px;"></div>
+      </aside>
+    </div>
+
+    <section class="card card-lg">
+      <h2 style="font-size:18px;margin-bottom:12px;">Recent reports</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Title</th><th>Hazard</th><th>Severity</th><th>Source</th><th>Time</th></tr></thead>
+          <tbody id="recent-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="report-modal">
+    <form class="modal-card" id="report-form">
+      <h2 style="font-size:19px;margin-bottom:14px;">Submit hazard report</h2>
+      <div class="field"><label for="r-title">Title</label><input id="r-title" class="input" minlength="3" maxlength="255" required></div>
+      <div class="grid grid-2" style="gap:12px;">
+        <div class="field">
+          <label for="r-type">Hazard type</label>
+          <select id="r-type" class="select">
+            <option value="flooding">Flooding</option>
+            <option value="storm_surge">Storm surge</option>
+            <option value="tsunami">Tsunami</option>
+            <option value="oil_spill">Oil spill</option>
+          </select>
+        </div>
+        <div class="field"><label for="r-sev">Severity (1–5)</label><input id="r-sev" class="input" type="number" min="1" max="5" value="3" required></div>
+      </div>
+      <div class="grid grid-2" style="gap:12px;">
+        <div class="field"><label for="r-lat">Latitude (optional)</label><input id="r-lat" class="input mono" type="number" step="any" min="-90" max="90" placeholder="14.82"></div>
+        <div class="field"><label for="r-lng">Longitude (optional)</label><input id="r-lng" class="input mono" type="number" step="any" min="-180" max="180" placeholder="88.45"></div>
+      </div>
+      <div class="field"><label for="r-body">Details</label><textarea id="r-body" class="textarea" minlength="3" required></textarea></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-outline" id="close-report-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Submit</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    // Fraction of assets/world-map.jpg that contains the geographic world box.
+    // Calibrated against three reference cities:
+    //   London (51.5, -0.1)  -> x ≈ 0.497, y ≈ 0.285
+    //   Tokyo  (35.7, 139.7) -> x ≈ 0.864, y ≈ 0.366
+    //   Sydney (-33.9, 151.2)-> x ≈ 0.894, y ≈ 0.724
+    // Equator (lat 0) aligns cleanly near y = 0.550 across central Africa/Indonesia.
+    const MAP = {
+      left: 0.0245,
+      top: 0.087,
+      width: 0.945,
+      height: 0.925,
+    };
+
+    const MAP_COLORS = {
+      oil_spill: '#FF6B35',
+      flooding: '#2EC4B6',
+      storm_surge: '#7B2CBF',
+      tsunami: '#E63946',
+    };
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const mapSvg = document.getElementById('map-svg');
+    const mapImg = document.getElementById('world-map-img');
+    const mapFit = document.getElementById('map-fit');
+
+    function syncMapAspect() {
+      if (mapImg.naturalWidth && mapImg.naturalHeight) {
+        mapFit.style.aspectRatio = `${mapImg.naturalWidth} / ${mapImg.naturalHeight}`;
+      }
+    }
+    if (mapImg.complete) syncMapAspect();
+    mapImg.addEventListener('load', syncMapAspect);
+
+    function project(lat, lng) {
+      const x = MAP.left + ((lng + 180) / 360) * MAP.width;
+      const y = MAP.top + ((90 - lat) / 180) * MAP.height;
+      return { x: x * 100, y: y * 100 }; // percentages for SVG viewBox 0-100
+    }
+
+    function openPointPanel(pt) {
+      document.getElementById('pt-badge').className = `badge badge-${pt.hazard_type}`;
+      document.getElementById('pt-badge').textContent = formatHazard(pt.hazard_type);
+      document.getElementById('pt-title').textContent = pt.title;
+      document.getElementById('pt-body').textContent = pt.body || '';
+      document.getElementById('pt-meta').innerHTML = `
+        <div>Severity: ${pt.severity}/5</div>
+        <div>Source: ${escapeHtml(pt.source)}</div>
+        <div>Location: ${escapeHtml(pt.location_name || `${pt.lat}, ${pt.lng}`)}</div>
+        <div>Time: ${timeAgo(pt.created_at)}</div>`;
+      document.getElementById('pt-panel').style.display = 'block';
+    }
+
+    let mapPoints = [];
+
+    function renderMarkers(points) {
+      mapSvg.innerHTML = '';
+      points.forEach((pt) => {
+        if (pt.lat === null || pt.lng === null || pt.lat === undefined || pt.lng === undefined) return;
+        const { x, y } = project(Number(pt.lat), Number(pt.lng));
+        const sev = Number(pt.severity) || 1;
+        const r = 0.6 + sev * 0.25;
+        const color = MAP_COLORS[pt.hazard_type] || '#2EC4B6';
+
+        // Critical reports (severity 5) display a pulsing red ring
+        if (sev >= 5) {
+          const ring = document.createElementNS(SVG_NS, 'circle');
+          ring.setAttribute('cx', x.toFixed(3));
+          ring.setAttribute('cy', y.toFixed(3));
+          ring.setAttribute('r', (r * 1.15).toFixed(3));
+          ring.setAttribute('class', 'pulse-ring');
+          mapSvg.appendChild(ring);
+        }
+
+        const circle = document.createElementNS(SVG_NS, 'circle');
+        circle.setAttribute('cx', x.toFixed(3));
+        circle.setAttribute('cy', y.toFixed(3));
+        circle.setAttribute('r', r.toFixed(3));
+        circle.setAttribute('fill', color);
+        circle.setAttribute('fill-opacity', '0.92');
+        circle.setAttribute('stroke', '#FFFFFF');
+        circle.setAttribute('stroke-width', '0.15');
+        circle.setAttribute('class', 'hazard-marker');
+
+        const titleEl = document.createElementNS(SVG_NS, 'title');
+        titleEl.textContent = pt.title;
+        circle.appendChild(titleEl);
+
+        circle.addEventListener('click', () => openPointPanel(pt));
+        mapSvg.appendChild(circle);
+      });
+    }
+
+    async function loadReports() {
+      const f = document.getElementById('rep-filter').value;
+      const qs = f ? `?hazard_type=${encodeURIComponent(f)}` : '';
+      const [pts, recent] = await Promise.all([
+        apiFetch(`/reports/map${qs}`, { skipAuthRedirect: true }),
+        apiFetch(`/reports${qs}${qs ? '&' : '?'}limit=20`, { skipAuthRedirect: true }),
+      ]);
+      mapPoints = pts;
+      renderMarkers(mapPoints);
+      document.getElementById('recent-tbody').innerHTML = recent.map((r) => `
+        <tr>
+          <td><strong>${escapeHtml(r.title)}</strong></td>
+          <td><span class="badge badge-${escapeHtml(r.hazard_type)}">${escapeHtml(formatHazard(r.hazard_type))}</span></td>
+          <td class="mono">${r.severity}/5</td>
+          <td class="mono">${escapeHtml(r.source)}</td>
+          <td class="mono">${timeAgo(r.created_at)}</td>
+        </tr>`).join('');
+    }
+
+    document.getElementById('rep-filter').addEventListener('change', loadReports);
+
+    const modal = document.getElementById('report-modal');
+    document.getElementById('open-report-btn').addEventListener('click', () => {
+      if (!requireLogin()) return;
+      modal.classList.add('open');
+    });
+    document.getElementById('close-report-btn').addEventListener('click', () => modal.classList.remove('open'));
+
+    document.getElementById('report-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!requireLogin()) return;
+      const latV = document.getElementById('r-lat').value;
+      const lngV = document.getElementById('r-lng').value;
+      try {
+        const created = await apiFetch('/reports', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: document.getElementById('r-title').value.trim(),
+            hazard_type: document.getElementById('r-type').value,
+            severity: Number(document.getElementById('r-sev').value),
+            lat: latV !== '' ? Number(latV) : null,
+            lng: lngV !== '' ? Number(lngV) : null,
+            body: document.getElementById('r-body').value.trim(),
+          }),
+        });
+        modal.classList.remove('open');
+        e.target.reset();
+        showToast('Hazard report submitted.');
+        if (created.lat !== null && created.lng !== null) {
+          mapPoints.unshift(created);
+          const filter = document.getElementById('rep-filter').value;
+          renderMarkers(filter ? mapPoints.filter((p) => p.hazard_type === filter) : mapPoints);
+        }
+        loadReports();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    loadReports().catch((e) => showToast(e.message, true));
+  </script>
+</body>
+</html>

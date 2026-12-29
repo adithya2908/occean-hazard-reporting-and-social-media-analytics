@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocean Hazard Analytics – Live Hazard Feed</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body data-footer-left="Alerts come from official sources and are shown as published. Always follow instructions from local authorities.">
+  <div id="app-nav"></div>
+  <div id="app-banner"></div>
+
+  <main class="container page-main">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Live Hazard Feed</h1>
+        <p class="page-sub">Official alerts from USGS, GDACS and NOAA</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="pill"><span class="pulse-dot"></span><span id="live-updated">Live · updated 0 seconds ago</span></span>
+        <select id="src-filter" class="select" style="width:150px;">
+          <option value="">All sources</option>
+          <option value="noaa">NOAA</option>
+          <option value="usgs">USGS</option>
+          <option value="gdacs">GDACS</option>
+        </select>
+      </div>
+    </div>
+
+    <section class="grid grid-4">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+        <div><div class="kpi-label">Active alerts</div><div class="kpi-val" id="lf-active">14</div></div>
+        <span style="width:38px;height:38px;border-radius:10px;background:rgba(27,43,63,.9);border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;">🛡</span>
+      </div>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+        <div><div class="kpi-label">Critical</div><div class="kpi-val" id="lf-crit" style="color:#FF8A91;">2</div></div>
+        <span style="width:38px;height:38px;border-radius:10px;background:rgba(230,57,70,.16);border:1px solid rgba(230,57,70,.45);display:flex;align-items:center;justify-content:center;">⚠</span>
+      </div>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+        <div><div class="kpi-label">Earthquakes today</div><div class="kpi-val" id="lf-quakes">37</div></div>
+        <span style="width:38px;height:38px;border-radius:10px;background:rgba(27,43,63,.9);border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;">〰</span>
+      </div>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+        <div><div class="kpi-label">Sources online</div><div class="kpi-val" id="lf-sources" style="color:var(--teal);">3 of 3</div></div>
+        <span style="width:38px;height:38px;border-radius:10px;background:rgba(46,196,182,.15);border:1px solid rgba(46,196,182,.45);display:flex;align-items:center;justify-content:center;">📡</span>
+      </div>
+    </section>
+
+    <section class="grid grid-60-40">
+      <div class="live-map" id="live-map">
+        <div id="live-map-fit" style="position:relative;max-width:100%;max-height:100%;height:100%;aspect-ratio:16/9;">
+          <img id="live-map-img" src="assets/world-map.jpg" alt="World map" class="live-map-img">
+          <svg id="live-markers" class="live-map-svg" viewBox="0 0 177.78 100" preserveAspectRatio="xMidYMid meet" aria-label="Live hazard markers"></svg>
+        </div>
+        <div class="live-legend" aria-label="Hazard legend">
+          <span><i style="background:#FF6B35"></i>Oil spill</span>
+          <span><i style="background:#2EC4B6"></i>Flooding</span>
+          <span><i style="background:#7B2CBF"></i>Storm surge</span>
+          <span><i style="background:#E63946"></i>Tsunami</span>
+          <span><i style="background:#C3C6D5"></i>Earthquake</span>
+        </div>
+      </div>
+
+      <aside class="card" style="display:flex;flex-direction:column;gap:10px;max-height:420px;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2 style="font-size:17px;">Latest alerts</h2>
+          <span class="mono" style="font-size:11.5px;color:var(--muted);" id="feed-count">6 recent</span>
+        </div>
+        <div id="feed-list" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </aside>
+    </section>
+
+    <section class="glass card-lg" style="background:rgba(16,32,52,0.72);display:flex;flex-direction:column;gap:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <h2 id="sel-title" style="font-size:20px;">Tsunami warning issued for Bay of Bengal</h2>
+        <a class="btn btn-primary btn-sm" href="/hotspots.html">Open on globe</a>
+      </div>
+      <div class="grid grid-4" style="gap:12px;">
+        <div class="card card-raised" style="padding:12px 14px;"><div class="kpi-label">Location</div><div class="mono" id="sel-loc" style="font-weight:600;margin-top:3px;">14.82° N, 88.45° E</div></div>
+        <div class="card card-raised" style="padding:12px 14px;"><div class="kpi-label">Magnitude or severity</div><div class="mono" id="sel-sev" style="font-weight:600;color:#FF8A91;margin-top:3px;">Critical · 2.4 m wave</div></div>
+        <div class="card card-raised" style="padding:12px 14px;"><div class="kpi-label">Source</div><div class="mono" id="sel-src" style="font-weight:600;margin-top:3px;">NOAA</div></div>
+        <div class="card card-raised" style="padding:12px 14px;"><div class="kpi-label">Issued at</div><div class="mono" id="sel-time" style="font-weight:600;margin-top:3px;">23:11 UTC</div></div>
+      </div>
+      <p id="sel-advice" style="font-size:13.5px;">Move to higher ground away from the shoreline.</p>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    // Match the calibrated MAP constants from hazard-reporting.html
+    const MAP = {
+      left: 0.0245,
+      top: 0.087,
+      width: 0.945,
+      height: 0.925,
+    };
+
+    const EVENT_COLORS = {
+      oil_spill: '#FF6B35',
+      flooding: '#2EC4B6',
+      storm_surge: '#7B2CBF',
+      tsunami: '#E63946',
+      earthquake: '#C3C6D5',
+    };
+
+    // Fallback seed list used only when /api/live/events returns no rows
+    const FALLBACK_EVENTS = [
+      { external_id: 'fb-1', title: 'Tsunami warning issued for Bay of Bengal', source: 'noaa', event_type: 'tsunami', severity: 5, magnitude: 2.4, lat: 14.82, lng: 88.45, issued_at: new Date(Date.now() - 12000).toISOString() },
+      { external_id: 'fb-2', title: 'Magnitude 6.1 earthquake, 40 km off the coast', source: 'usgs', event_type: 'earthquake', severity: 5, magnitude: 6.1, lat: -1.5, lng: 100.5, issued_at: new Date(Date.now() - 120000).toISOString() },
+      { external_id: 'fb-3', title: 'Elevated storm surge along North Sea coast', source: 'gdacs', event_type: 'storm_surge', severity: 3, magnitude: null, lat: 54.0, lng: 4.0, issued_at: new Date(Date.now() - 840000).toISOString() },
+      { external_id: 'fb-4', title: 'Surface oil sheen near Gulf shipping lane', source: 'noaa', event_type: 'oil_spill', severity: 3, magnitude: null, lat: 28.7, lng: -90.2, issued_at: new Date(Date.now() - 1680000).toISOString() },
+      { external_id: 'fb-5', title: 'High tide coastal flooding across Java Sea ports', source: 'gdacs', event_type: 'flooding', severity: 3, magnitude: null, lat: -6.5, lng: 107.0, issued_at: new Date(Date.now() - 2580000).toISOString() },
+      { external_id: 'fb-6', title: 'Magnitude 5.4 tremor offshore central Chile', source: 'usgs', event_type: 'earthquake', severity: 2, magnitude: 5.4, lat: -33.5, lng: -72.0, issued_at: new Date(Date.now() - 3600000).toISOString() },
+    ];
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const svg = document.getElementById('live-markers');
+    const mapImg = document.getElementById('live-map-img');
+    const mapFit = document.getElementById('live-map-fit');
+    let viewW = 177.78; // updated from naturalWidth / naturalHeight * 100 for round circles
+    let viewH = 100;
+
+    let seen = new Set();
+    let updatedAt = Date.now();
+    let isOffline = false;
+    let currentEvents = [];
+    let selectedId = null;
+
+    function syncSvgAspect() {
+      if (mapImg.naturalWidth && mapImg.naturalHeight) {
+        const ratio = mapImg.naturalWidth / mapImg.naturalHeight;
+        viewW = ratio * 100;
+        viewH = 100;
+        mapFit.style.aspectRatio = `${mapImg.naturalWidth} / ${mapImg.naturalHeight}`;
+        svg.setAttribute('viewBox', `0 0 ${viewW.toFixed(2)} ${viewH}`);
+        renderMarkers();
+      }
+    }
+    if (mapImg.complete) syncSvgAspect();
+    mapImg.addEventListener('load', syncSvgAspect);
+
+    function project(lat, lng) {
+      return {
+        x: (MAP.left + ((lng + 180) / 360) * MAP.width) * viewW,
+        y: (MAP.top + ((90 - lat) / 180) * MAP.height) * viewH,
+      };
+    }
+
+    function formatCoord(lat, lng) {
+      return `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(2)}° ${lng >= 0 ? 'E' : 'W'}`;
+    }
+
+    function selectEvent(ev) {
+      selectedId = ev.external_id;
+      document.getElementById('sel-title').textContent = ev.title;
+      document.getElementById('sel-loc').textContent = formatCoord(ev.lat, ev.lng);
+      const sevText = ev.event_type === 'tsunami'
+        ? `Critical · ${ev.magnitude || 2.4} m wave`
+        : (ev.magnitude ? `M ${ev.magnitude} · Sev ${ev.severity}/5` : `${ev.severity >= 5 ? 'Critical' : 'Warning'} · Sev ${ev.severity}/5`);
+      document.getElementById('sel-sev').textContent = sevText;
+      document.getElementById('sel-src').textContent = ev.source.toUpperCase();
+      document.getElementById('sel-time').textContent = new Date(ev.issued_at).toISOString().slice(11, 16) + ' UTC';
+      document.getElementById('sel-advice').textContent = ev.severity >= 5
+        ? 'Move to higher ground away from the shoreline.'
+        : 'Monitor official coastal and maritime authority updates.';
+      renderMarkers();
+      document.querySelectorAll('#feed-list button[data-eid]').forEach((b) => {
+        b.style.outline = b.dataset.eid === selectedId ? '1.5px solid #2EC4B6' : 'none';
+      });
+    }
+
+    function renderMarkers() {
+      svg.innerHTML = '';
+      currentEvents.forEach((ev) => {
+        const { x, y } = project(Number(ev.lat), Number(ev.lng));
+        const sev = Number(ev.severity) || 1;
+        const col = EVENT_COLORS[ev.event_type] || '#C3C6D5';
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('transform', `translate(${x.toFixed(2)}, ${y.toFixed(2)})`);
+
+        const glow = document.createElementNS(SVG_NS, 'circle');
+        glow.setAttribute('r', (2.2 + sev * 0.5).toFixed(2));
+        glow.setAttribute('fill', col);
+        glow.setAttribute('class', 'live-marker-glow');
+        g.appendChild(glow);
+
+        if (sev >= 5) {
+          const ring = document.createElementNS(SVG_NS, 'circle');
+          ring.setAttribute('r', (1.8 + sev * 0.25).toFixed(2));
+          ring.setAttribute('stroke', col);
+          ring.setAttribute('class', 'live-marker-ring');
+          g.appendChild(ring);
+        }
+
+        const marker = document.createElementNS(SVG_NS, 'circle');
+        marker.setAttribute('r', (0.9 + sev * 0.35).toFixed(2));
+        marker.setAttribute('fill', col);
+        marker.setAttribute('class', `live-marker${ev.external_id === selectedId ? ' live-marker-selected' : ''}`);
+
+        const tip = document.createElementNS(SVG_NS, 'title');
+        tip.textContent = `${ev.title} (${ev.source.toUpperCase()})`;
+        marker.appendChild(tip);
+
+        marker.addEventListener('click', () => selectEvent(ev));
+        g.appendChild(marker);
+        svg.appendChild(g);
+      });
+    }
+
+    async function loadLive() {
+      const src = document.getElementById('src-filter').value;
+      const qs = src ? `&source=${encodeURIComponent(src)}` : '';
+      let events = [];
+      let alertCount = 0;
+
+      try {
+        const [live, alerts] = await Promise.all([
+          apiFetch(`/live/events?limit=50${qs}`, { skipAuthRedirect: true }),
+          apiFetch('/alerts/active', { skipAuthRedirect: true }),
+        ]);
+        events = live.events || [];
+        alertCount = alerts.length;
+        isOffline = Boolean(live.offline);
+      } catch {
+        isOffline = true;
+      }
+
+      if (!events.length) {
+        events = src ? FALLBACK_EVENTS.filter((e) => e.source === src) : FALLBACK_EVENTS;
+      }
+      currentEvents = events;
+
+      document.getElementById('lf-active').textContent = alertCount || events.length;
+      document.getElementById('lf-crit').textContent = events.filter((e) => e.severity >= 5).length;
+      document.getElementById('lf-sources').textContent = isOffline ? 'Cached' : '3 of 3';
+      document.getElementById('feed-count').textContent = `${events.length} recent`;
+
+      const list = document.getElementById('feed-list');
+      list.innerHTML = '';
+
+      events.forEach((ev, i) => {
+        const col = EVENT_COLORS[ev.event_type] || '#C3C6D5';
+        const isCrit = ev.severity >= 5;
+        const isNew = seen.size > 0 && !seen.has(ev.external_id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.eid = ev.external_id;
+        btn.className = isNew ? 'new-highlight' : '';
+        btn.style.cssText = `text-align:left;cursor:pointer;padding:11px 12px;border-radius:10px;background:rgba(27,43,63,0.78);border:1px solid var(--border-strong);border-left:3px solid ${col};color:var(--text);width:100%;`;
+        btn.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <span class="badge badge-${escapeHtml(ev.event_type)}">${escapeHtml(formatHazard(ev.event_type))}</span>
+            <span class="badge ${isCrit ? 'badge-critical' : 'badge-warning'}">${isCrit ? 'Critical' : 'Warning'}</span>
+          </div>
+          <div style="font-weight:600;font-size:13px;margin-bottom:4px;">${escapeHtml(ev.title)}</div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);" class="mono">
+            <span>${escapeHtml(ev.source.toUpperCase())}</span>
+            <span>${timeAgo(ev.issued_at)}</span>
+          </div>`;
+        btn.addEventListener('click', () => selectEvent(ev));
+        list.appendChild(btn);
+        if (i === 0 && !selectedId) selectEvent(ev);
+      });
+
+      if (selectedId) {
+        const found = events.find((e) => e.external_id === selectedId);
+        if (found) selectEvent(found);
+        else if (events[0]) selectEvent(events[0]);
+      } else {
+        renderMarkers();
+      }
+      seen = new Set(events.map((e) => e.external_id));
+      updatedAt = Date.now();
+    }
+
+    setInterval(() => {
+      const s = Math.floor((Date.now() - updatedAt) / 1000);
+      document.getElementById('live-updated').textContent = `${isOffline ? 'Cached' : 'Live'} · updated ${s} seconds ago`;
+    }, 1000);
+
+    document.getElementById('src-filter').addEventListener('change', () => loadLive().catch((e) => showToast(e.message, true)));
+    loadLive().catch((e) => showToast(e.message, true));
+    setInterval(() => loadLive().catch(() => {}), 60000);
+  </script>
+</body>
+</html>

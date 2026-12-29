@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocean Hazard Analytics – Sign In</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body data-auth-page="true" data-footer-left="Ocean Hazard Analytics · Coastal Early Warning" data-footer-right="v2.4 · Localhost Ready">
+  <div id="app-nav"></div>
+  <div id="app-banner"></div>
+
+  <main class="auth-main">
+    <section class="glass auth-card" style="background:rgba(16,32,52,0.82);" aria-labelledby="login-title">
+      <div style="display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11.5px;color:var(--teal);letter-spacing:0.06em;margin-bottom:8px;">
+        <span aria-hidden="true">🛡</span>
+        <span>COASTAL WATCH CONSOLE</span>
+      </div>
+      <h1 id="login-title" style="font-size:25px;font-weight:700;margin-bottom:6px;">Sign in to Ocean Hazard</h1>
+      <p style="font-size:13.5px;margin-bottom:20px;">Access live hazard feeds, hotspot forecasts, and emergency alerts.</p>
+
+      <div id="login-notice" class="notice" style="display:none;"></div>
+
+      <form id="login-form">
+        <div class="field">
+          <label for="identifier">Work email</label>
+          <input class="input" id="identifier" type="text" autocomplete="username" placeholder="responder@oceanhazard.org" required>
+        </div>
+
+        <div class="field">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label for="password" style="margin:0;">Password</label>
+            <a href="/forgot-password.html" style="font-size:12px;font-weight:500;">Forgot password?</a>
+          </div>
+          <div class="input-wrap">
+            <input class="input" id="password" type="password" autocomplete="current-password" placeholder="Enter password" style="padding-right:58px;" required>
+            <button type="button" class="input-eye" id="toggle-pw">Show</button>
+          </div>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:18px;cursor:pointer;">
+          <input type="checkbox" checked style="accent-color:var(--teal);width:15px;height:15px;">
+          <span>Keep this watch station signed in</span>
+        </label>
+
+        <button class="btn btn-primary" style="width:100%;padding:11px;" type="submit" id="submit-btn">Sign in to console</button>
+      </form>
+
+      <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border-strong);display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);flex-wrap:wrap;">
+        <span>No internet on site?</span>
+        <a href="/sms-reports.html" style="font-weight:600;">Report via SMS (+1 555 0142)</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const notice = document.getElementById('login-notice');
+    if (params.get('reset') === 'success') {
+      notice.className = 'notice ok';
+      notice.textContent = 'Password updated. Sign in with your new password.';
+      notice.style.display = 'block';
+    }
+    const pw = document.getElementById('password');
+    document.getElementById('toggle-pw').addEventListener('click', (e) => {
+      const show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      e.target.textContent = show ? 'Hide' : 'Show';
+    });
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ident = document.getElementById('identifier').value.trim();
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      try {
+        const res = await apiFetch('/auth/login', {
+          method: 'POST',
+          skipAuthRedirect: true,
+          body: JSON.stringify({ identifier: ident, password: pw.value }),
+        });
+        setToken(res.access_token);
+        await fetchCurrentUser();
+        window.location.href = '/index.html';
+      } catch (err) {
+        if (err.status === 401) {
+          window.location.href = `/forgot-password.html?reason=wrong-password&mail=${encodeURIComponent(ident)}`;
+          return;
+        }
+        notice.className = 'notice err';
+        notice.textContent = err.message;
+        notice.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Sign in to console';
+      }
+    });
+  </script>
+</body>
+</html>

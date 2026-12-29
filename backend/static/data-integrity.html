@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocean Hazard Analytics – Data Integrity</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body>
+  <div id="app-nav"></div>
+  <div id="app-banner"></div>
+
+  <main class="container page-main">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Data Integrity</h1>
+        <p class="page-sub">Automated quality checks across all ingested hazard reports</p>
+      </div>
+    </div>
+
+    <section class="grid grid-2">
+      <div class="card card-lg" style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+        <div id="ring" style="width:128px;height:128px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--teal) 0deg, var(--bg-deep) 0deg);">
+          <div style="width:98px;height:98px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <span class="mono" style="font-size:26px;font-weight:700;" id="di-score">—</span>
+            <span style="font-size:10px;color:var(--muted);">QUALITY</span>
+          </div>
+        </div>
+        <div>
+          <h2 style="font-size:20px;margin-bottom:4px;">Data quality score</h2>
+          <p style="font-size:13px;">Computed live from coordinates, title validation, duplicates, and trusted source checks.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card"><div class="kpi-label">Valid reports</div><div class="kpi-val" id="di-valid" style="color:var(--teal);">—</div></div>
+        <div class="card"><div class="kpi-label">Missing location</div><div class="kpi-val" id="di-missing" style="color:#FBBF24;">—</div></div>
+        <div class="card"><div class="kpi-label">Duplicates removed</div><div class="kpi-val" id="di-dupes">—</div></div>
+        <div class="card"><div class="kpi-label">Rejected</div><div class="kpi-val" id="di-rej" style="color:#FF8A91;">—</div></div>
+      </div>
+    </section>
+
+    <section class="grid grid-2" style="align-items:start;">
+      <div class="card card-lg">
+        <h2 style="font-size:18px;margin-bottom:12px;">Checks passed</h2>
+        <div id="di-checks" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </div>
+      <div class="card card-lg">
+        <h2 style="font-size:18px;margin-bottom:12px;">Needs attention</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Issue</th><th>Source</th><th>Found</th><th>Action</th></tr></thead>
+            <tbody id="di-flagged"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    async function loadIntegrity() {
+      const d = await apiFetch('/integrity/summary', { skipAuthRedirect: true });
+      const s = d.quality_score ?? 0;
+      document.getElementById('di-score').textContent = `${s}%`;
+      document.getElementById('ring').style.background = `conic-gradient(${s >= 80 ? 'var(--teal)' : 'var(--amber)'} ${Math.round(s * 3.6)}deg, var(--bg-deep) ${Math.round(s * 3.6)}deg)`;
+      document.getElementById('di-valid').textContent = d.valid;
+      document.getElementById('di-missing').textContent = d.missing_location;
+      document.getElementById('di-dupes').textContent = d.duplicates;
+      document.getElementById('di-rej').textContent = d.rejected;
+
+      document.getElementById('di-checks').innerHTML = (d.checks || []).map((c) => `
+        <div class="card card-raised" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;">
+          <span>${c.passed ? '✓ ' : '⚠ '}${escapeHtml(c.name)}</span>
+          <span class="badge ${c.passed ? 'badge-ok' : 'badge-warning'}">${c.passed ? 'Passed' : `${c.issues} issue(s)`}</span>
+        </div>`).join('');
+
+      const tbody = document.getElementById('di-flagged');
+      if (!d.flagged || !d.flagged.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No issues found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = d.flagged.map((f) => `
+        <tr>
+          <td><strong>${escapeHtml(f.title)}</strong><div style="font-size:12px;color:var(--muted);">${escapeHtml(f.issue)}</div></td>
+          <td class="mono">${escapeHtml(f.source)}</td>
+          <td class="mono">${escapeHtml(f.found)}</td>
+          <td><button class="btn btn-outline btn-sm" type="button" onclick="showToast('Queued #${f.id} for review.')">${escapeHtml(f.action)}</button></td>
+        </tr>`).join('');
+    }
+    loadIntegrity().catch((e) => showToast(e.message, true));
+  </script>
+</body>
+</html>

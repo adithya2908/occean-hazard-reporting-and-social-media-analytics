@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ocean Hazard Analytics – Analytics</title>
+  <link rel="stylesheet" href="/css/theme.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body data-footer-left="Updated every hour">
+  <div id="app-nav"></div>
+  <div id="app-banner"></div>
+
+  <main class="container page-main">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Analytics</h1>
+        <p class="page-sub" id="a-sub">Last 30 days</p>
+      </div>
+      <div class="segmented" id="a-range">
+        <button type="button" data-days="7">7 days</button>
+        <button type="button" data-days="30" class="active">30 days</button>
+        <button type="button" data-days="90">90 days</button>
+      </div>
+    </div>
+
+    <section class="grid grid-3">
+      <div class="card">
+        <div class="kpi-label">Total reports</div>
+        <div class="kpi-val" id="a-total" style="font-size:34px;">120</div>
+        <div class="kpi-sub">Across all coastal regions</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Most common hazard</div>
+        <div style="display:flex;align-items:center;gap:10px;margin:4px 0 2px;">
+          <span id="a-top-dot" style="width:12px;height:12px;border-radius:50%;background:var(--teal);"></span>
+          <span id="a-top" style="font-family:var(--font-display);font-size:28px;font-weight:700;">Flooding</span>
+        </div>
+        <div class="kpi-sub" id="a-top-pct">40% of all reports</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Average mood of posts</div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin:4px 0 2px;">
+          <span id="a-mood-word" style="font-family:var(--font-display);font-size:28px;font-weight:700;color:var(--amber);">Negative</span>
+          <span class="mono" id="a-mood-val" style="font-size:20px;">(-0.42)</span>
+        </div>
+        <div class="kpi-sub">Concerned tone in social posts</div>
+      </div>
+    </section>
+
+    <section class="grid grid-60-40">
+      <div class="card card-lg">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h2 style="font-size:18px;">Reports per day</h2>
+          <span class="pill" id="a-peak" style="font-size:11.5px;">Peak: —</span>
+        </div>
+        <div style="height:220px;"><canvas id="trend-chart"></canvas></div>
+      </div>
+      <div class="card card-lg">
+        <h2 style="font-size:18px;margin-bottom:12px;">By hazard type</h2>
+        <div style="height:220px;"><canvas id="bar-chart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="grid grid-60-40">
+      <div class="card card-lg" style="display:flex;flex-direction:column;gap:12px;">
+        <h2 style="font-size:18px;">Hotspot map</h2>
+        <div class="night-map" id="hotspot-map">
+          <img src="assets/night-earth.png" alt="Night view of the Earth" class="night-map-img">
+          <svg id="hotspot-svg" class="night-map-svg" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid meet" aria-label="Hotspot map"></svg>
+          <div class="night-legend">
+            <span><i style="background:#E63946"></i>Critical</span>
+            <span><i style="background:#D97706"></i>Rising</span>
+            <span><i style="background:#2EC4B6"></i>Stable</span>
+            <span class="legend-quake"><i style="background:#C3C6D5"></i>Earthquake</span>
+          </div>
+        </div>
+      </div>
+      <div class="card card-lg" style="display:flex;flex-direction:column;gap:12px;">
+        <h2 style="font-size:18px;">Top areas</h2>
+        <div id="a-areas" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/night-map.js"></script>
+  <script>
+    let trendChart = null;
+    let barChart = null;
+
+    async function loadAnalytics(days = 30) {
+      document.getElementById('a-sub').textContent = `Last ${days} days`;
+      const [summary, trend, hotspots] = await Promise.all([
+        apiFetch(`/analytics/summary?days=${days}`, { skipAuthRedirect: true }),
+        apiFetch(`/analytics/trend?days=${days}`, { skipAuthRedirect: true }),
+        apiFetch(`/analytics/hotspots?days=${days}`, { skipAuthRedirect: true }),
+      ]);
+
+      document.getElementById('a-total').textContent = summary.total;
+      const top = summary.top_hazard;
+      document.getElementById('a-top').textContent = top ? formatHazard(top).replace(/^./, (c) => c.toUpperCase()) : 'None';
+      document.getElementById('a-top-dot').style.background = HAZARD_COLORS[top] || '#2EC4B6';
+      const pct = top && summary.total ? Math.round(((summary.by_type[top] || 0) / summary.total) * 100) : 0;
+      document.getElementById('a-top-pct').textContent = `${pct}% of all reports`;
+
+      const mood = Number(summary.avg_sentiment || 0);
+      document.getElementById('a-mood-word').textContent = mood < -0.2 ? 'Negative' : (mood > 0.2 ? 'Positive' : 'Neutral');
+      document.getElementById('a-mood-val').textContent = `(${mood.toFixed(2)})`;
+
+      const peak = trend.reduce((b, c) => (c.count > b.count ? c : b), { date: '—', count: 0 });
+      document.getElementById('a-peak').textContent = `${peak.date.slice(5)} · ${peak.count} reports`;
+
+      const tCtx = document.getElementById('trend-chart').getContext('2d');
+      const grad = tCtx.createLinearGradient(0, 0, 0, 210);
+      grad.addColorStop(0, 'rgba(46,196,182,0.34)'); grad.addColorStop(1, 'rgba(46,196,182,0.02)');
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(tCtx, {
+        type: 'line',
+        data: { labels: trend.map((d) => d.date.slice(5)), datasets: [{ data: trend.map((d) => d.count), borderColor: '#2EC4B6', backgroundColor: grad, fill: true, tension: 0.35, pointRadius: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#C3C6D5', maxTicksLimit: 8 }, grid: { color: 'rgba(67,70,83,0.2)' } }, y: { beginAtZero: true, ticks: { color: '#C3C6D5', precision: 0 }, grid: { color: 'rgba(67,70,83,0.2)' } } } },
+      });
+
+      const types = ['flooding', 'oil_spill', 'storm_surge', 'tsunami'];
+      const bCtx = document.getElementById('bar-chart').getContext('2d');
+      if (barChart) barChart.destroy();
+      barChart = new Chart(bCtx, {
+        type: 'bar',
+        data: { labels: ['Flooding', 'Oil spill', 'Storm surge', 'Tsunami'], datasets: [{ data: types.map((t) => summary.by_type[t] || 0), backgroundColor: ['#2EC4B6', '#FF6B35', '#7B2CBF', '#E63946'], borderRadius: 7, maxBarThickness: 48 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#C3C6D5' }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: '#C3C6D5', precision: 0 }, grid: { color: 'rgba(67,70,83,0.2)' } } } },
+      });
+
+      if (window.NightHotspotMap) window.NightHotspotMap.refresh(days);
+
+      const areasEl = document.getElementById('a-areas');
+      areasEl.innerHTML = hotspots.slice(0, 5).map((h) => `
+        <div class="card card-raised" data-area="${escapeHtml(h.name)}" style="cursor:pointer;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <span style="width:10px;height:10px;border-radius:50%;background:${HAZARD_COLORS[h.hazard_type] || '#2EC4B6'};flex-shrink:0;"></span>
+            <span style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(h.name)} · ${escapeHtml(formatHazard(h.hazard_type))}</span>
+          </div>
+          <span class="mono" style="font-size:12.5px;color:var(--muted);flex-shrink:0;">${h.count} reports</span>
+        </div>`).join('');
+      areasEl.querySelectorAll('[data-area]').forEach((el) => {
+        el.addEventListener('click', () => {
+          if (window.NightHotspotMap) window.NightHotspotMap.highlight(el.dataset.area);
+        });
+      });
+    }
+
+    document.querySelectorAll('#a-range button').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('#a-range button').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        loadAnalytics(Number(b.dataset.days)).catch((e) => showToast(e.message, true));
+      });
+    });
+    loadAnalytics(30).catch((e) => showToast(e.message, true));
+  </script>
+</body>
+</html>
