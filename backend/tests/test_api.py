@@ -4,6 +4,7 @@ import sys
 
 from fastapi.testclient import TestClient
 import pytest
+from sqlalchemy import text
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
@@ -14,9 +15,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB.as_posix()}"
 os.environ["JWT_SECRET"] = "test-secret-key-for-pytest-only-999999"
 os.environ["LIVE_REFRESH_MINUTES"] = "60"
 
+from app.core.config import get_settings
 from app.core.security import hash_password, login_rate_limiter
 from app.db.base import Base
-from app.db.session import SessionLocal, engine
+from app.db.session import SessionLocal, engine, normalize_database_url
 from app.models.user import User
 from app.services.sms_parser import mask_phone, parse_sms_body
 from main import create_app
@@ -55,7 +57,98 @@ def _token(client: TestClient, ident: str, pw: str) -> str:
 def test_health(client: TestClient):
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json()["status"] == "ok"
+    assert r.json() == {
+        "status": "ok",
+        "version": "2.4",
+        "service": "ocean-hazard-analytics",
+    }
+
+
+def test_docs_and_api_routes(client: TestClient):
+    docs = client.get("/docs")
+    assert docs.status_code == 200
+    assert "swagger-ui" in docs.text
+
+    paths = client.get("/openapi.json").json()["paths"]
+    expected_paths = {
+        "/api/health",
+        "/api/auth/login",
+        "/api/auth/forgot-password",
+        "/api/auth/reset-password",
+        "/api/auth/me",
+        "/api/reports",
+        "/api/reports/map",
+        "/api/reports/{report_id}",
+        "/api/analytics/summary",
+        "/api/analytics/trend",
+        "/api/analytics/map",
+        "/api/analytics/hotspots",
+        "/api/alerts/active",
+        "/api/alerts",
+        "/api/alerts/{alert_id}/deactivate",
+        "/api/alerts/broadcast",
+        "/api/live/events",
+        "/api/live/refresh",
+        "/api/integrity/summary",
+        "/api/sms/inbound",
+        "/api/sms/messages",
+        "/api/modules",
+    }
+    assert expected_paths <= paths.keys()
+
+
+def test_database_connectivity(client: TestClient):
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT 1")).scalar_one() == 1
+
+
+def test_render_postgres_database_urls_use_psycopg2():
+    legacy_url = normalize_database_url("postgres://user:password@db.example.com/ocean")
+    standard_url = normalize_database_url("postgresql://user:password@db.example.com/ocean")
+    assert legacy_url.drivername == "postgresql+psycopg2"
+    assert standard_url.drivername == "postgresql+psycopg2"
+
+
+@pytest.mark.parametrize(
+    ("database_url", "jwt_secret", "cors_origins", "error_message"),
+    [
+        (
+            "postgresql://db.example.com/ocean",
+            "dev-only-change-in-production-secret-key",
+            "https://example.com",
+            "JWT_SECRET",
+        ),
+        (
+            "sqlite:///./ocean_hazard.db",
+            "a-long-production-secret-for-tests-12345",
+            "https://example.com",
+            "PostgreSQL",
+        ),
+        (
+            "postgresql://db.example.com/ocean",
+            "a-long-production-secret-for-tests-12345",
+            "*",
+            "wildcard",
+        ),
+    ],
+)
+def test_production_rejects_unsafe_configuration(
+    monkeypatch: pytest.MonkeyPatch,
+    database_url: str,
+    jwt_secret: str,
+    cors_origins: str,
+    error_message: str,
+):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("JWT_SECRET", jwt_secret)
+    monkeypatch.setenv("CORS_ORIGINS", cors_origins)
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match=error_message):
+            create_app()
+    finally:
+        get_settings.cache_clear()
 
 
 def test_login_and_wrong_password(client: TestClient):

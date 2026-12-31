@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core.config import get_settings
 from app.db.base import Base
-from app.db.session import SessionLocal, engine
+from app.db.session import SessionLocal, engine, normalize_database_url
 from app.models import alert, live_event, report, reset_token, sms_message, user  # noqa: F401
 from app.routes import analytics, alerts, auth, integrity, live, modules, reports, sms
 from app.services.live_feeds import refresh_live_events
@@ -52,11 +52,23 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    if settings.ENVIRONMENT.lower() == "production":
+        if (
+            len(settings.JWT_SECRET) < 32
+            or settings.JWT_SECRET.startswith("dev-only-")
+            or settings.JWT_SECRET == "replace-with-a-long-random-secret"
+        ):
+            raise RuntimeError("Production requires a JWT_SECRET of at least 32 characters.")
+        if normalize_database_url(settings.DATABASE_URL).get_backend_name() != "postgresql":
+            raise RuntimeError("Production requires a PostgreSQL DATABASE_URL.")
+        if "*" in settings.cors_origin_list:
+            raise RuntimeError("Production CORS_ORIGINS must not contain a wildcard.")
+
     app = FastAPI(title="Ocean Hazard Analytics API", version="2.4.0", lifespan=lifespan)
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origin_list or ["*"],
+        allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

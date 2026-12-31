@@ -13,6 +13,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    ENVIRONMENT: str = "development"
     DATABASE_URL: str = "sqlite:///./ocean_hazard.db"
     JWT_SECRET: str = "dev-only-change-in-production-secret-key"
     JWT_EXPIRE_MINUTES: int = 720

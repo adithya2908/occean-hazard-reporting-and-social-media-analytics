@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: ocean-hazard-reporting-and-social-media
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://ocean-hazard-reporting-and-social-media.onrender.com
+      - key: APP_BASE_URL
+        value: https://ocean-hazard-reporting-and-social-media.onrender.com
+      - key: LIVE_REFRESH_MINUTES
+        value: "15"
