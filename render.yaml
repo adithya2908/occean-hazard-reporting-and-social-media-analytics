@@ -15,7 +15,7 @@ services:
       - key: JWT_SECRET
         sync: false
       - key: CORS_ORIGINS
-        value: https://occean-hazard-reporting-and-social-media.onrender.com
+        value: http://localhost:8000,http://127.0.0.1:8000,https://occean-hazard-reporting-and-social-media.onrender.com
       - key: APP_BASE_URL
         value: https://occean-hazard-reporting-and-social-media.onrender.com
       - key: LIVE_REFRESH_MINUTES

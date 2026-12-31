@@ -15,6 +15,10 @@ TEST_DB = BACKEND_DIR / "test_ohrsma.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB.as_posix()}"
 os.environ["JWT_SECRET"] = "test-secret-key-for-pytest-only-999999"
 os.environ["LIVE_REFRESH_MINUTES"] = "60"
+os.environ["CORS_ORIGINS"] = (
+    "http://localhost:8000,http://127.0.0.1:8000,"
+    "https://occean-hazard-reporting-and-social-media.onrender.com"
+)
 
 from app.core.config import get_settings
 from app.core.security import hash_password, login_rate_limiter
@@ -96,6 +100,52 @@ def test_docs_and_api_routes(client: TestClient):
         "/api/modules",
     }
     assert expected_paths <= paths.keys()
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "https://occean-hazard-reporting-and-social-media.onrender.com",
+    ],
+)
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_cors_preflight_allows_configured_origins_and_methods(
+    client: TestClient, origin: str, method: str
+):
+    response = client.options(
+        "/api/health",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == origin
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()
+    assert "content-type" in response.headers["access-control-allow-headers"].lower()
+    assert "access-control-allow-credentials" not in response.headers
+
+
+def test_cors_preflight_rejects_unconfigured_origin_and_method(client: TestClient):
+    denied_origin = client.options(
+        "/api/health",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    denied_method = client.options(
+        "/api/health",
+        headers={
+            "Origin": "https://occean-hazard-reporting-and-social-media.onrender.com",
+            "Access-Control-Request-Method": "DELETE",
+        },
+    )
+    assert denied_origin.status_code == 400
+    assert denied_method.status_code == 400
 
 
 def test_database_connectivity(client: TestClient):
