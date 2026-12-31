@@ -53,12 +53,13 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     if settings.ENVIRONMENT.lower() == "production":
+        if "JWT_SECRET" not in settings.model_fields_set:
+            raise RuntimeError("Production requires JWT_SECRET to be set in the environment.")
         if (
             len(settings.JWT_SECRET) < 32
-            or settings.JWT_SECRET.startswith("dev-only-")
             or settings.JWT_SECRET == "replace-with-a-long-random-secret"
         ):
-            raise RuntimeError("Production requires a JWT_SECRET of at least 32 characters.")
+            raise RuntimeError("Production requires a non-placeholder JWT_SECRET of at least 32 characters.")
         if normalize_database_url(settings.DATABASE_URL).get_backend_name() != "postgresql":
             raise RuntimeError("Production requires a PostgreSQL DATABASE_URL.")
         if "*" in settings.cors_origin_list:

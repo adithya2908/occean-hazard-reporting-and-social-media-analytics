@@ -1,6 +1,8 @@
 from functools import lru_cache
+import secrets
 from typing import List
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,7 +17,7 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: str = "development"
     DATABASE_URL: str = "sqlite:///./ocean_hazard.db"
-    JWT_SECRET: str = "dev-only-change-in-production-secret-key"
+    JWT_SECRET: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
     JWT_EXPIRE_MINUTES: int = 720
     CORS_ORIGINS: str = "http://localhost:8000,http://127.0.0.1:8000"
 

@@ -114,7 +114,13 @@ def test_render_postgres_database_urls_use_psycopg2():
     [
         (
             "postgresql://db.example.com/ocean",
-            "dev-only-change-in-production-secret-key",
+            None,
+            "https://example.com",
+            "JWT_SECRET to be set",
+        ),
+        (
+            "postgresql://db.example.com/ocean",
+            "replace-with-a-long-random-secret",
             "https://example.com",
             "JWT_SECRET",
         ),
@@ -135,13 +141,16 @@ def test_render_postgres_database_urls_use_psycopg2():
 def test_production_rejects_unsafe_configuration(
     monkeypatch: pytest.MonkeyPatch,
     database_url: str,
-    jwt_secret: str,
+    jwt_secret: str | None,
     cors_origins: str,
     error_message: str,
 ):
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("JWT_SECRET", jwt_secret)
+    if jwt_secret is None:
+        monkeypatch.delenv("JWT_SECRET", raising=False)
+    else:
+        monkeypatch.setenv("JWT_SECRET", jwt_secret)
     monkeypatch.setenv("CORS_ORIGINS", cors_origins)
     get_settings.cache_clear()
     try:
