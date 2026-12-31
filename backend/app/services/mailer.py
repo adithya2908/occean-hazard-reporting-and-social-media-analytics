@@ -8,11 +8,14 @@ logger = logging.getLogger("ocean_hazard.mailer")
 
 
 def send_password_reset_email(to_email: str, reset_link: str) -> None:
-    """Send a reset link via SMTP, or print it to console when SMTP is unset."""
+    """Send reset links via SMTP; expose them in console only during development."""
     settings = get_settings()
     if not settings.SMTP_HOST:
-        logger.warning("[DEV MAILER] Reset link for %s: %s", to_email, reset_link)
-        print(f"[DEV MAILER] Password reset link for {to_email}: {reset_link}")
+        if settings.ENVIRONMENT.lower() == "production":
+            logger.error("Password reset email not sent because SMTP is not configured.")
+        else:
+            logger.warning("[DEV MAILER] Reset link for %s: %s", to_email, reset_link)
+            print(f"[DEV MAILER] Password reset link for {to_email}: {reset_link}")
         return
 
     msg = EmailMessage()
@@ -31,4 +34,5 @@ def send_password_reset_email(to_email: str, reset_link: str) -> None:
             server.send_message(msg)
     except Exception as exc:
         logger.error("SMTP send failed: %s", exc)
-        print(f"[DEV MAILER FALLBACK] Password reset link for {to_email}: {reset_link}")
+        if settings.ENVIRONMENT.lower() != "production":
+            print(f"[DEV MAILER FALLBACK] Password reset link for {to_email}: {reset_link}")

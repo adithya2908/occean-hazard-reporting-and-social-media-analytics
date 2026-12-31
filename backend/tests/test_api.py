@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 import pytest
@@ -25,6 +26,7 @@ from app.core.security import hash_password, login_rate_limiter
 from app.db.base import Base
 from app.db.session import SessionLocal, engine, normalize_database_url
 from app.models.user import User
+from app.services import mailer
 from app.services.sms_parser import mask_phone, parse_sms_body
 from main import create_app
 
@@ -243,6 +245,37 @@ def test_forgot_password_generic(client: TestClient):
     r2 = client.post("/api/auth/forgot-password", json={"email": "unknown@oceanhazard.org"})
     assert r1.status_code == 200 and r2.status_code == 200
     assert r1.json()["message"] == r2.json()["message"]
+
+
+@pytest.mark.parametrize("smtp_host", ["", "smtp.example.org"])
+def test_production_mailer_never_logs_reset_link(
+    smtp_host: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+):
+    settings = SimpleNamespace(
+        ENVIRONMENT="production",
+        SMTP_HOST=smtp_host,
+        SMTP_PORT=587,
+        SMTP_USER="",
+        SMTP_PASSWORD="",
+        MAIL_FROM="noreply@oceanhazard.org",
+    )
+    monkeypatch.setattr(mailer, "get_settings", lambda: settings)
+    caplog.set_level("ERROR")
+
+    if smtp_host:
+        def fail_smtp(*args, **kwargs):
+            raise OSError("SMTP unavailable")
+
+        monkeypatch.setattr(mailer.smtplib, "SMTP", fail_smtp)
+
+    reset_link = "https://example.org/reset-password.html?token=one-time-secret"
+    mailer.send_password_reset_email("responder@oceanhazard.org", reset_link)
+
+    assert reset_link not in capsys.readouterr().out
+    assert reset_link not in caplog.text
 
 
 def test_reports_create_and_list(client: TestClient):

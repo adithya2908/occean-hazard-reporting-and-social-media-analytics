@@ -87,12 +87,14 @@
         window.location.href = '/index.html';
       } catch (err) {
         if (err.status === 401) {
-          window.location.href = `/forgot-password.html?reason=wrong-password&mail=${encodeURIComponent(ident)}`;
-          return;
+          notice.className = 'notice err';
+          notice.textContent = 'Sign-in failed. Check your email or username and password, or use Forgot password.';
+          notice.style.display = 'block';
+        } else {
+          notice.className = 'notice err';
+          notice.textContent = err.message;
+          notice.style.display = 'block';
         }
-        notice.className = 'notice err';
-        notice.textContent = err.message;
-        notice.style.display = 'block';
         btn.disabled = false;
         btn.textContent = 'Sign in to console';
       }
