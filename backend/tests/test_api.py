@@ -5,6 +5,7 @@ import sys
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import text
+from fastapi.middleware.cors import CORSMiddleware
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
@@ -107,6 +108,23 @@ def test_render_postgres_database_urls_use_psycopg2():
     standard_url = normalize_database_url("postgresql://user:password@db.example.com/ocean")
     assert legacy_url.drivername == "postgresql+psycopg2"
     assert standard_url.drivername == "postgresql+psycopg2"
+
+
+def test_render_external_url_is_allowed_for_cors(monkeypatch: pytest.MonkeyPatch):
+    origin = "https://occean-hazard-reporting-and-social-media.onrender.com"
+    monkeypatch.setenv("CORS_ORIGINS", "https://stale.example.com")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", origin)
+    get_settings.cache_clear()
+    try:
+        test_app = create_app()
+        cors_config = next(
+            middleware.kwargs
+            for middleware in test_app.user_middleware
+            if middleware.cls is CORSMiddleware
+        )
+        assert cors_config["allow_origins"] == ["https://stale.example.com", origin]
+    finally:
+        get_settings.cache_clear()
 
 
 @pytest.mark.parametrize(

@@ -66,7 +66,8 @@ path, so it works both locally and when served by the backend; no production
 
 The current Render service URL is
 `https://occean-hazard-reporting-and-social-media.onrender.com` (note the
-double `c` in `occean`). Use this exact origin for CORS and password-reset links.
+double `c` in `occean`). Render's `RENDER_EXTERNAL_URL` is automatically added to
+the CORS allowlist; `render.yaml` also uses this URL for CORS and password-reset links.
 
 When creating or linking the Blueprint in Render, provide the existing PostgreSQL
 database connection as the secret `DATABASE_URL` and set a unique, random
