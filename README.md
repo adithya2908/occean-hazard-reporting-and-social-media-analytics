@@ -64,6 +64,10 @@ and the Render-provided `$PORT`. The static frontend uses the same-origin `/api`
 path, so it works both locally and when served by the backend; no production
 `localhost` URL is embedded in the frontend.
 
+The current Render service URL is
+`https://occean-hazard-reporting-and-social-media.onrender.com` (note the
+double `c` in `occean`). Use this exact origin for CORS and password-reset links.
+
 When creating or linking the Blueprint in Render, provide the existing PostgreSQL
 database connection as the secret `DATABASE_URL` and set a unique, random
 `JWT_SECRET` of at least 32 characters. Do not put either value in Git. Configure

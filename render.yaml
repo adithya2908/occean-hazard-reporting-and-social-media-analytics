@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: ocean-hazard-reporting-and-social-media
+    name: occean-hazard-reporting-and-social-media
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt
@@ -15,8 +15,8 @@ services:
       - key: JWT_SECRET
         sync: false
       - key: CORS_ORIGINS
-        value: https://ocean-hazard-reporting-and-social-media.onrender.com
+        value: https://occean-hazard-reporting-and-social-media.onrender.com
       - key: APP_BASE_URL
-        value: https://ocean-hazard-reporting-and-social-media.onrender.com
+        value: https://occean-hazard-reporting-and-social-media.onrender.com
       - key: LIVE_REFRESH_MINUTES
         value: "15"
